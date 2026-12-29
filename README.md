@@ -40,6 +40,8 @@ Mit eigenem Ausschnitt (z. B. Kampagnenseiten): `<div id="ltu-karte" data-center
 
 Die Karte setzt keine Cookies. Beim Laden werden Programmcode und Kartendaten von GitHub Pages und die Hintergrundkarte von OpenFreeMap abgerufen. Registrierte Schulen erscheinen nur als PLZ-Gebiet ohne Namen; Name und Ort zeigt die Karte nur bei Partnerschulen mit Vertrag.
 
+Hat jemand auf der Website „Statistik“ erlaubt, zählt die Karte Suchen in PostHog (Ereignis `schulkarte_suche`): Landkreis, Zahl der Partnerschulen und der Gebiete im Onboarding im Umkreis von 25 km. Die Postleitzahl wird nicht gespeichert, bei „In meiner Nähe“ auch der Landkreis nicht. So sieht das Team, wo Menschen helfen wollen und noch eine Schule fehlt.
+
 ## Abgleich mit dem Backend
 
 Der Workflow `abgleich.yml` läuft einmal täglich gegen 3 Uhr nachts und lässt sich unter „Actions“ auch von Hand starten („Run workflow“). `scripts/sync_backend.py` liest zwei Endpunkte der Karten-API:

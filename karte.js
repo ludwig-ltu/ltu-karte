@@ -146,8 +146,28 @@
         });
       });
 
+      // Suchen zählen, nur wenn die Website PostHog geladen hat (Einwilligung "Statistik").
+      // Gespeichert wird nur der Landkreis mit der Zahl der Partnerschulen im Umkreis, nie die Postleitzahl.
+      // Bei "In meiner Nähe" bleibt auch der Landkreis weg.
+      function inRing(c, r) { var i, j, d = false; for (i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > c[1]) !== (r[j][1] > c[1]) && c[0] < (r[j][0] - r[i][0]) * (c[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; }
+      function landkreis(c) {
+        for (var i = 0; i < kreise.features.length; i++) {
+          var g = kreise.features[i].geometry, ps = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+          for (var k = 0; k < ps.length; k++) if (inRing(c, ps[k][0]) && !ps[k].slice(1).some(function (r) { return inRing(c, r); })) return kreise.features[i].properties.n;
+        }
+        return '';
+      }
+      function zaehlen(c, art, partner_n, bald_n) {
+        try {
+          if (!window.posthog || !posthog.capture) return;
+          var p = { art: art, partnerschulen: partner_n, bald_dabei: bald_n };
+          if (art === 'plz') p.landkreis = landkreis(c);
+          posthog.capture('schulkarte_suche', p);
+        } catch (x) {}
+      }
+
       var here = null;
-      function showNear(c, label) {
+      function showNear(c, label, art) {
         if (here) here.remove();
         var dot = el('div'); dot.style.cssText = 'width:18px;height:18px;border-radius:50%;background:#204d64;border:3px solid #fff';
         here = new maplibregl.Marker({ element: dot }).setLngLat(c).addTo(map);
@@ -155,6 +175,7 @@
         var near = partner.features.map(function (f) { return { f: f, d: km(c, f.geometry.coordinates) }; })
           .filter(function (x) { return x.d <= RADIUS_KM; }).sort(function (a, b) { return a.d - b.d; });
         var regN = reg.features.filter(function (f) { return km(c, f.geometry.coordinates) <= RADIUS_KM; }).length;
+        zaehlen(c, art, near.length, regN);
         var h = '';
         if (near.length) {
           h += '<h3>' + fmt(near.length) + ' Partnerschule' + (near.length === 1 ? '' : 'n') + ' im Umkreis von ' + RADIUS_KM + ' km' + (label ? ' um ' + esc(label) : '') + '</h3><div class="lk-items">';
@@ -183,7 +204,7 @@
         (plzCache ? Promise.resolve(plzCache) : getJson(BASE + 'data/plz.json').then(function (j) { plzCache = j; return j; })).then(function (j) {
           var c = j[v];
           if (!c) { msg.textContent = 'Diese Postleitzahl haben wir nicht gefunden.'; return; }
-          showNear(c, v);
+          showNear(c, v, 'plz');
         });
       });
       wrap.querySelector('.lk-near').addEventListener('click', function () {
@@ -191,7 +212,7 @@
         msg.textContent = 'Standort wird bestimmt …';
         navigator.geolocation.getCurrentPosition(function (pos) {
           msg.textContent = '';
-          showNear([pos.coords.longitude, pos.coords.latitude], 'deinen Standort');
+          showNear([pos.coords.longitude, pos.coords.latitude], 'deinen Standort', 'standort');
         }, function () { msg.textContent = 'Standort nicht verfügbar. Gib einfach deine Postleitzahl ein.'; }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
       });
     }).catch(function () {
